@@ -1,0 +1,449 @@
+ <!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ফ্রেম জেনারেটর - Photo Frame Overlay</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+        }
+        
+        .frame-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto;
+            overflow: hidden;
+            cursor: move;
+        }
+        
+        #userImage {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            transform-origin: center center;
+            user-select: none;
+            pointer-events: none;
+        }
+        
+        #frameOverlay {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+        
+        .frame-option {
+            width: 80px;
+            height: 80px;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .frame-option:hover {
+            transform: scale(1.1);
+        }
+        
+        .frame-option.selected {
+            border-color: #3b82f6;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+        
+        .download-canvas {
+            display: none;
+        }
+        
+        .zoom-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .control-box {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 min-h-screen">
+    
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-2">📸 ফ্রেম জেনারেটর</h1>
+            <p class="text-blue-200 text-lg">আপনার ছবিতে সুন্দর ফ্রেম যোগ করুন</p>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="max-w-4xl mx-auto bg-white/10 backdrop-blur-lg rounded-3xl p-6 md:p-10 shadow-2xl">
+            
+            <!-- Upload Section -->
+            <div class="text-center mb-8">
+                <label for="imageUpload" class="inline-block bg-gradient-to-r from-blue-500 to-purple-600 text-white px-8 py-4 rounded-full cursor-pointer hover:from-blue-600 hover:to-purple-700 transition-all transform hover:scale-105 shadow-lg">
+                    <span class="text-xl">📷 ছবি আপলোড করুন</span>
+                </label>
+                <input type="file" id="imageUpload" accept="image/*" class="hidden">
+            </div>
+            
+            <!-- Preview Section -->
+            <div class="flex justify-center mb-6">
+                <div class="frame-container bg-gray-800 rounded-lg overflow-hidden shadow-2xl" id="previewContainer">
+                    <img id="userImage" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Crect fill='%23374151' width='300' height='300'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%239CA3AF' font-size='16'%3Eআপনার ছবি%3C/text%3E%3C/svg%3E" alt="Your Photo">
+                    <img id="frameOverlay" src="" alt="Frame">
+                </div>
+            </div>
+            
+            <!-- Zoom & Position Controls -->
+            <div class="control-box max-w-md mx-auto">
+                <h4 class="text-white text-center mb-3 font-semibold">🔍 জুম এবং পজিশন কন্ট্রোল</h4>
+                
+                <!-- Zoom Control -->
+                <div class="mb-4">
+                    <label class="text-blue-200 block mb-2 text-center text-sm">জুম ইন / জুম আউট</label>
+                    <div class="zoom-controls">
+                        <button onclick="zoomOut()" class="zoom-btn bg-red-500 hover:bg-red-600 text-white transition">−</button>
+                        <input type="range" id="zoomRange" min="50" max="300" value="100" class="w-40 accent-blue-500" onchange="updateZoom()" oninput="updateZoom()">
+                        <button onclick="zoomIn()" class="zoom-btn bg-green-500 hover:bg-green-600 text-white transition">+</button>
+                        <span class="text-white text-sm w-14" id="zoomLabel">100%</span>
+                    </div>
+                </div>
+                
+                <!-- Position Controls -->
+                <div class="mb-2">
+                    <label class="text-blue-200 block mb-2 text-center text-sm">ছবি সরান (ড্র্যাগ করুন অথবা বাটন ব্যবহার করুন)</label>
+                    <div class="flex justify-center gap-2">
+                        <div class="grid grid-cols-3 gap-1">
+                            <div></div>
+                            <button onclick="moveImage(0, -10)" class="bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded flex items-center justify-center">↑</button>
+                            <div></div>
+                            <button onclick="moveImage(-10, 0)" class="bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded flex items-center justify-center">←</button>
+                            <button onclick="resetPosition()" class="bg-gray-500 hover:bg-gray-600 text-white w-10 h-10 rounded flex items-center justify-center text-xs">⟲</button>
+                            <button onclick="moveImage(10, 0)" class="bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded flex items-center justify-center">→</button>
+                            <div></div>
+                            <button onclick="moveImage(0, 10)" class="bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded flex items-center justify-center">↓</button>
+                            <div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Frame Selection -->
+            <div class="mb-8">
+                <h3 class="text-white text-xl font-bold mb-4 text-center">🖼️ ফ্রেম নির্বাচন করুন</h3>
+                <div class="flex flex-wrap justify-center gap-4" id="frameGallery">
+                    <!-- ফ্রেমগুলো এখানে যোগ করুন -->
+                </div>
+            </div>
+            
+            <!-- Controls -->
+            <div class="flex flex-wrap justify-center gap-4 mb-6">
+                <button onclick="downloadImage()" class="bg-gradient-to-r from-green-500 to-emerald-600 text-white px-8 py-3 rounded-full hover:from-green-600 hover:to-emerald-700 transition-all transform hover:scale-105 shadow-lg text-lg">
+                    ⬇️ ডাউনলোড করুন
+                </button>
+                <button onclick="resetAll()" class="bg-gradient-to-r from-red-500 to-pink-600 text-white px-8 py-3 rounded-full hover:from-red-600 hover:to-pink-700 transition-all transform hover:scale-105 shadow-lg text-lg">
+                    🔄 রিসেট
+                </button>
+            </div>
+            
+            <!-- Size Control -->
+            <div class="text-center">
+                <label class="text-white block mb-2">📐 ফ্রেম সাইজ</label>
+                <input type="range" id="frameSize" min="200" max="500" value="300" class="w-64 accent-blue-500" onchange="updateFrameSize()" oninput="updateFrameSize()">
+                <span class="text-white ml-2" id="sizeLabel">300px</span>
+            </div>
+        </div>
+        
+        <!-- Instructions -->
+        <div class="max-w-4xl mx-auto mt-8 bg-white/10 backdrop-blur-lg rounded-2xl p-6">
+            <h3 class="text-white text-xl font-bold mb-4">📝 ব্যবহার নির্দেশিকা:</h3>
+            <ol class="text-blue-100 space-y-2 list-decimal list-inside">
+                <li>প্রথমে "ছবি আপলোড করুন" বাটনে ক্লিক করে আপনার ছবি নির্বাচন করুন</li>
+                <li>জুম ইন/আউট স্লাইডার দিয়ে ছবি বড়/ছোট করুন</li>
+                <li>ছবির উপর মাউস দিয়ে ড্র্যাগ করে অথবা তীর বাটন দিয়ে ছবি সরান</li>
+                <li>নিচের ফ্রেমগুলো থেকে পছন্দের ফ্রেম বেছে নিন</li>
+                <li>"ডাউনলোড করুন" বাটনে ক্লিক করে ছবি সেভ করুন</li>
+            </ol>
+        </div>
+        
+        <!-- Footer -->
+        <div class="text-center mt-8 text-blue-200">
+            <p>hassan mahmud</p>
+        </div>
+    </div>
+    
+    <canvas id="downloadCanvas" class="download-canvas"></canvas>
+    
+    <script>
+        // ============================================
+        // 🖼️ ফ্রেম লিস্ট - এখানে আপনার ফ্রেম URL যোগ/পরিবর্তন করুন
+        // ============================================
+        const frames = [
+           {
+                id: 1,
+                name: "ফ্রেম ১",
+                // নিচের URL পরিবর্তন করুন আপনার ফ্রেম ইমেজ দিয়ে
+                url: "frame1.png"
+            },
+            {
+                id: 2,
+                name: "ফ্রেম ২",
+                url: "frame2.png"
+            },
+            {
+                id: 3,
+                name: "ফ্রেম ৩",
+                url: "frame3.png"
+            },
+
+        ];
+        // ============================================
+        
+        let selectedFrame = null;
+        let userImageSrc = null;
+        
+        // জুম এবং পজিশন ভ্যারিয়েবল
+        let currentZoom = 100;
+        let positionX = 0;
+        let positionY = 0;
+        let isDragging = false;
+        let startX, startY;
+        
+        // ফ্রেম গ্যালারি তৈরি
+        function createFrameGallery() {
+            const gallery = document.getElementById('frameGallery');
+            gallery.innerHTML = '';
+            
+            frames.forEach((frame, index) => {
+                const div = document.createElement('div');
+                div.className = 'text-center';
+                div.innerHTML = `
+                    <img src="${frame.url}" 
+                         alt="${frame.name}" 
+                         class="frame-option rounded-lg bg-gray-700"
+                         onclick="selectFrame(${index})"
+                         onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2780%27 height=%2780%27%3E%3Crect fill=%27%234B5563%27 width=%2780%27 height=%2780%27 rx=%278%27/%3E%3Ctext x=%2750%25%27 y=%2750%25%27 dominant-baseline=%27middle%27 text-anchor=%27middle%27 fill=%27%239CA3AF%27 font-size=%2712%27%3E${index + 1}%3C/text%3E%3C/svg%3E'">
+                    <p class="text-white text-sm mt-1">${frame.name}</p>
+                `;
+                gallery.appendChild(div);
+            });
+        }
+        
+        // ফ্রেম সিলেক্ট
+        function selectFrame(index) {
+            selectedFrame = frames[index];
+            document.getElementById('frameOverlay').src = selectedFrame.url;
+            
+            document.querySelectorAll('.frame-option').forEach(el => el.classList.remove('selected'));
+            document.querySelectorAll('.frame-option')[index].classList.add('selected');
+        }
+        
+        // ইমেজ আপলোড
+        document.getElementById('imageUpload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    userImageSrc = event.target.result;
+                    document.getElementById('userImage').src = userImageSrc;
+                    resetPosition();
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // জুম ফাংশন
+        function updateZoom() {
+            currentZoom = document.getElementById('zoomRange').value;
+            document.getElementById('zoomLabel').textContent = currentZoom + '%';
+            applyTransform();
+        }
+        
+        function zoomIn() {
+            currentZoom = Math.min(300, parseInt(currentZoom) + 10);
+            document.getElementById('zoomRange').value = currentZoom;
+            document.getElementById('zoomLabel').textContent = currentZoom + '%';
+            applyTransform();
+        }
+        
+        function zoomOut() {
+            currentZoom = Math.max(50, parseInt(currentZoom) - 10);
+            document.getElementById('zoomRange').value = currentZoom;
+            document.getElementById('zoomLabel').textContent = currentZoom + '%';
+            applyTransform();
+        }
+        
+        // পজিশন ফাংশন
+        function moveImage(x, y) {
+            positionX += x;
+            positionY += y;
+            applyTransform();
+        }
+        
+        function resetPosition() {
+            positionX = 0;
+            positionY = 0;
+            currentZoom = 100;
+            document.getElementById('zoomRange').value = 100;
+            document.getElementById('zoomLabel').textContent = '100%';
+            applyTransform();
+        }
+        
+        function applyTransform() {
+            const img = document.getElementById('userImage');
+            img.style.transform = `translate(${positionX}px, ${positionY}px) scale(${currentZoom / 100})`;
+        }
+        
+        // ড্র্যাগ ফাংশন
+        const container = document.getElementById('previewContainer');
+        
+        container.addEventListener('mousedown', function(e) {
+            if (!userImageSrc) return;
+            isDragging = true;
+            startX = e.clientX - positionX;
+            startY = e.clientY - positionY;
+            container.style.cursor = 'grabbing';
+        });
+        
+        document.addEventListener('mousemove', function(e) {
+            if (!isDragging) return;
+            positionX = e.clientX - startX;
+            positionY = e.clientY - startY;
+            applyTransform();
+        });
+        
+        document.addEventListener('mouseup', function() {
+            isDragging = false;
+            container.style.cursor = 'move';
+        });
+        
+        // টাচ সাপোর্ট (মোবাইলের জন্য)
+        container.addEventListener('touchstart', function(e) {
+            if (!userImageSrc) return;
+            isDragging = true;
+            startX = e.touches[0].clientX - positionX;
+            startY = e.touches[0].clientY - positionY;
+        });
+        
+        document.addEventListener('touchmove', function(e) {
+            if (!isDragging) return;
+            positionX = e.touches[0].clientX - startX;
+            positionY = e.touches[0].clientY - startY;
+            applyTransform();
+        });
+        
+        document.addEventListener('touchend', function() {
+            isDragging = false;
+        });
+        
+        // ফ্রেম সাইজ আপডেট
+        function updateFrameSize() {
+            const size = document.getElementById('frameSize').value;
+            document.getElementById('sizeLabel').textContent = size + 'px';
+            const container = document.getElementById('previewContainer');
+            container.style.width = size + 'px';
+            container.style.height = size + 'px';
+        }
+        
+        // ডাউনলোড
+        function downloadImage() {
+            const canvas = document.getElementById('downloadCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            const size = parseInt(document.getElementById('frameSize').value);
+            canvas.width = size;
+            canvas.height = size;
+            
+            // ব্যাকগ্রাউন্ড
+            ctx.fillStyle = '#1f2937';
+            ctx.fillRect(0, 0, size, size);
+            
+            if (userImageSrc) {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = function() {
+                    // ক্যানভাস ক্লিপ করুন
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(0, 0, size, size);
+                    ctx.clip();
+                    
+                    // জুম এবং পজিশন অ্যাপ্লাই করুন
+                    const scale = currentZoom / 100;
+                    const scaledWidth = size * scale;
+                    const scaledHeight = size * scale;
+                    const offsetX = (size - scaledWidth) / 2 + (positionX * size / 300);
+                    const offsetY = (size - scaledHeight) / 2 + (positionY * size / 300);
+                    
+                    ctx.drawImage(img, offsetX, offsetY, scaledWidth, scaledHeight);
+                    ctx.restore();
+                    
+                    // ফ্রেম ওভারলে
+                    if (selectedFrame) {
+                        const frameImg = new Image();
+                        frameImg.crossOrigin = 'anonymous';
+                        frameImg.onload = function() {
+                            ctx.drawImage(frameImg, 0, 0, size, size);
+                            triggerDownload(canvas);
+                        };
+                        frameImg.onerror = function() {
+                            triggerDownload(canvas);
+                        };
+                        frameImg.src = selectedFrame.url;
+                    } else {
+                        triggerDownload(canvas);
+                    }
+                };
+                img.src = userImageSrc;
+            } else {
+                alert('অনুগ্রহ করে প্রথমে একটি ছবি আপলোড করুন!');
+            }
+        }
+        
+        function triggerDownload(canvas) {
+            const link = document.createElement('a');
+            link.download = 'my-framed-photo.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+        
+        // রিসেট
+        function resetAll() {
+            document.getElementById('userImage').src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Crect fill='%23374151' width='300' height='300'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%239CA3AF' font-size='16'%3Eআপনার ছবি%3C/text%3E%3C/svg%3E";
+            document.getElementById('frameOverlay').src = '';
+            document.getElementById('imageUpload').value = '';
+            document.getElementById('frameSize').value = 300;
+            document.getElementById('sizeLabel').textContent = '300px';
+            updateFrameSize();
+            selectedFrame = null;
+            userImageSrc = null;
+            resetPosition();
+            document.querySelectorAll('.frame-option').forEach(el => el.classList.remove('selected'));
+        }
+        
+        // পেজ লোড হলে গ্যালারি তৈরি করুন
+        createFrameGallery();
+    </script>
+</body>
+</html>
